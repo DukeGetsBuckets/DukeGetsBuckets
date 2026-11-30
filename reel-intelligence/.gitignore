@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Web
+web/node_modules/
+web/.next/
+web/out/
+web/tsconfig.tsbuildinfo
+# Local data (never commit the library, tokens or media)
+data/
+*.db
+access-token.txt
+secret.json
+e2e-shots/
