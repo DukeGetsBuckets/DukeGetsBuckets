@@ -6,7 +6,7 @@ import { depthFor, pickPrompts, shares, MIN_DEPTH, MAX_DEPTH, ROUNDS } from '../
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; };
-const name = (p, g) => { const m = matchGuess(p, g); return m ? p.a[m.answer][0] : null; };
+const name = (p, g) => { const m = matchGuess(p, g); return m && !m.ambiguous ? p.a[m.answer][0] : null; };
 
 const animals = { id: 't1', q: 'Name an animal', cat: 'Nature', a: [['Dog'], ['Cat'], ['Horse'], ['Elephant'], ['Giraffe'], ['Hippopotamus', 'Hippo'], ['Mouse'], ['Moose'], ['Octopus'], ['Butterfly']] };
 const states = { id: 't2', q: 'Name a US state', cat: 'Geography', a: [['California'], ['Mississippi'], ['New York'], ['North Carolina'], ['South Carolina'], ['Iowa'], ['Ohio'], ['Utah'], ['Texas']] };
@@ -30,8 +30,8 @@ t('carolinas stay apart', () => { assert.equal(name(states, 'north carolna'), 'N
 t('ohio not iowa', () => { assert.equal(name(states, 'ohio'), 'Ohio'); assert.equal(name(states, 'iowa'), 'Iowa'); });
 t('unique surname', () => assert.equal(name(people, 'lincoln'), 'Abraham Lincoln'));
 t('surname typo', () => assert.equal(name(people, 'obamma'), 'Barack Obama'));
-t('shared surname is refused', () => assert.equal(name(people, 'roosevelt'), null));
-t('shared surname adams refused', () => assert.equal(name(people, 'adams'), null));
+t('shared surname asks which', () => assert.deepEqual(matchGuess(people, 'roosevelt').ambiguous.sort(), [4, 5]));
+t('shared surname adams asks which', () => assert.deepEqual(matchGuess(people, 'adams').ambiguous.sort(), [2, 3]));
 t('initials alias', () => assert.equal(name(people, 'fdr'), 'Franklin D. Roosevelt'));
 t('punctuation', () => assert.equal(name(people, 'franklin d roosevelt'), 'Franklin D. Roosevelt'));
 t('team nickname', () => assert.equal(name(teams, 'lakers'), 'Los Angeles Lakers'));

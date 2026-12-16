@@ -75,10 +75,14 @@ export function indexPrompt(prompt) {
   // key -> { answer, rank }. rank 2: a listed name, 1: its singular form, 0: a derived surname.
   // A higher rank always wins; equal ranks from different answers make the key ambiguous (-1).
   const seen = new Map();
+  const ambiguous = new Map(); // key -> answer indexes it could mean
   const put = (key, answer, rank) => {
     const cur = seen.get(key);
     if (!cur || rank > cur.rank) seen.set(key, { answer, rank });
-    else if (rank === cur.rank && cur.answer !== answer) cur.answer = -1;
+    else if (rank === cur.rank && cur.answer !== answer) {
+      ambiguous.set(key, [...new Set([...(ambiguous.get(key) || [cur.answer]), answer])].filter((a) => a >= 0));
+      cur.answer = -1;
+    }
   };
   const add = (text, answer, derived = false) => {
     const k = compact(text);
@@ -101,7 +105,9 @@ export function indexPrompt(prompt) {
       surnames.get(last).add(i);
     });
     for (const [last, owners] of surnames) {
-      if (owners.size === 1 && last.length >= 3) add(last, [...owners][0], true);
+      if (last.length < 3) continue;
+      if (owners.size === 1) add(last, [...owners][0], true);
+      else if (!seen.has(last)) ambiguous.set(last, [...owners]);
     }
   }
 
@@ -112,19 +118,21 @@ export function indexPrompt(prompt) {
     exact.set(key, answer);
     keys.push({ key, answer });
   }
-  prompt._index = { keys, exact };
+  prompt._index = { keys, exact, ambiguous };
   return prompt._index;
 }
 
-// Returns { answer: index, how: 'exact' | 'typo' | 'prefix' } or null.
+// Returns { answer: index, how: 'exact' | 'typo' | 'prefix' }, { ambiguous: [indexes] }
+// when the guess could mean more than one answer (e.g. "Bush"), or null.
 export function matchGuess(prompt, guess) {
   const g = compact(guess);
   if (!g) return null;
-  const { keys, exact } = indexPrompt(prompt);
+  const { keys, exact, ambiguous } = indexPrompt(prompt);
 
   if (exact.has(g)) return { answer: exact.get(g), how: 'exact' };
   const gs = singular(g);
   if (exact.has(gs)) return { answer: exact.get(gs), how: 'exact' };
+  if (ambiguous.has(g)) return { ambiguous: ambiguous.get(g) };
 
   if (g.length < 3) return null;
 

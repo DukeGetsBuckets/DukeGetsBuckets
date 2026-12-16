@@ -267,6 +267,13 @@ $('#answer-form').addEventListener('submit', (e) => {
   if (!guess) return;
   const m = matchGuess(round.prompt, guess);
   const form = $('#answer-form');
+  if (m?.ambiguous) {
+    const names = m.ambiguous.map((i) => round.prompt.a[i][0]);
+    const list = names.length > 3 ? `${names.slice(0, 3).join(', ')} and others` : names.join(' or ');
+    toast(`Which one? ${list}`);
+    input.select();
+    return;
+  }
   if (!m) {
     const k = guess.toLowerCase();
     if (!round.misses.has(k)) {
