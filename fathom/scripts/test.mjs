@@ -73,6 +73,16 @@ t('shares sum to 1', () => assert.ok(Math.abs(shares(animals, { 2: 7, '-1': 4 })
 
 const bank = JSON.parse(readFileSync(new URL('../public/data/questions.json', import.meta.url)));
 t('bank size', () => assert.ok(bank.length >= 500, `only ${bank.length} prompts`));
+t('broad bank: everyday typos still count', () => {
+  const lex2 = buildLexicon(bank);
+  const hit = (id, g) => { const p = bank.find((x) => x.id === id); const m = matchGuess(p, g, lex2); return m && (m.ambiguous ? 'ambiguous' : p.a[m.answer][0]); };
+  assert.equal(hit('mix-animals', 'elefant'), 'Elephant');
+  assert.equal(hit('mix-foods', 'brocoli'), 'Broccoli');
+  assert.equal(hit('mix-famous-people', 'einstien'), 'Albert Einstein');
+  assert.equal(hit('mix-famous-people', 'obamma'), 'ambiguous');
+  assert.equal(hit('mix-brands', 'addidas'), 'Adidas');
+  assert.equal(hit('world-cities', 'nyc'), 'New York City');
+});
 t('daily pick is deterministic and distinct', () => {
   const a = pickPrompts(bank, 'fathom:2026-12-16').map((p) => p.id);
   const b = pickPrompts(bank, 'fathom:2026-12-16').map((p) => p.id);

@@ -163,6 +163,14 @@ export function matchGuess(prompt, guess, lexicon) {
       best = { answer, score, d };
     }
   }
+  // A misspelled shared name ("obamma" when two Obamas are listed) asks "Which one?"
+  // just as the correct spelling does, unless a single answer is a closer fit.
+  for (const [key, list] of ambiguous) {
+    const tol = Math.min(tolerance(key.length), tolerance(g.length));
+    if (!tol) continue;
+    const d = Math.min(editDistance(g, key, tol), editDistance(gs, key, tol));
+    if (d <= tol && (!best || d / key.length < best.score)) return { ambiguous: list };
+  }
   if (best) return { answer: best.answer, how: 'typo' };
 
   // Long unfinished words: "tyrannosaur" -> "tyrannosaurus".

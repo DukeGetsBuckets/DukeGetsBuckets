@@ -19,6 +19,10 @@ screen purple, a One in a Duke turns the whole screen gold. Every point takes
 you 10 m deeper, so a perfect dive reaches 7,000 m, and the animated ocean
 follows you down.
 
+- **Broad questions.** 500 everyday prompts ("Name an animal", "Name something
+  you'd find in a fridge", "Name a word that rhymes with blue") with about
+  97,000 accepted answers, so the obvious answer is easy and the rare ones are
+  out there to find.
 - **Lenient spelling.** Typos, swapped letters, plurals, accents, a missing
   "the" and spacing are all forgiven ("dgo" counts as dog). For prompts about
   people, a surname is enough when only one answer has it.
@@ -36,7 +40,7 @@ follows you down.
 
 | Path | What it is |
 | --- | --- |
-| `data/*.json` | The question bank, one file per topic (format in `data/SPEC.md`) |
+| `data/*.json` | The question bank, one file per topic (format in `data/SPEC.md`); `mixed.json` holds broad prompts merged from several lists |
 | `scripts/build-questions.mjs` | Validates the bank and writes `public/data/questions.json` |
 | `scripts/test.mjs` | Matching, scoring and bank checks |
 | `public/` | The game: plain HTML, CSS and ES modules |
