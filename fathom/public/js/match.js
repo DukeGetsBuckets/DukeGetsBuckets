@@ -70,21 +70,20 @@ export function tolerance(len) {
 // Build the lookup index for one prompt. Cached on the prompt object.
 export function indexPrompt(prompt) {
   if (prompt._index) return prompt._index;
-  const keys = []; // { key, answer }
-  const seen = new Map(); // key -> answer index (or -1 when ambiguous)
-
-  const add = (text, answer, weak = false) => {
+  // key -> { answer, rank }. rank 2: a listed name, 1: its singular form, 0: a derived surname.
+  // A higher rank always wins; equal ranks from different answers make the key ambiguous (-1).
+  const seen = new Map();
+  const put = (key, answer, rank) => {
+    const cur = seen.get(key);
+    if (!cur || rank > cur.rank) seen.set(key, { answer, rank });
+    else if (rank === cur.rank && cur.answer !== answer) cur.answer = -1;
+  };
+  const add = (text, answer, derived = false) => {
     const k = compact(text);
     if (!k) return;
-    for (const v of new Set([k, singular(k)])) {
-      if (seen.has(v)) {
-        if (seen.get(v) !== answer && weak) continue; // never let a derived alias steal a key
-        if (seen.get(v) !== answer) seen.set(v, -1);
-        continue;
-      }
-      seen.set(v, answer);
-      keys.push({ key: v, answer });
-    }
+    put(k, answer, derived ? 0 : 2);
+    const s = singular(k);
+    if (s !== k) put(s, answer, derived ? 0 : 1);
   };
 
   prompt.a.forEach((names, i) => names.forEach((n) => add(n, i)));
@@ -105,10 +104,13 @@ export function indexPrompt(prompt) {
   }
 
   const exact = new Map();
-  for (const { key, answer } of keys) {
-    if (seen.get(key) === answer) exact.set(key, answer);
+  const keys = [];
+  for (const [key, { answer }] of seen) {
+    if (answer < 0) continue;
+    exact.set(key, answer);
+    keys.push({ key, answer });
   }
-  prompt._index = { keys: keys.filter(({ key, answer }) => seen.get(key) === answer), exact };
+  prompt._index = { keys, exact };
   return prompt._index;
 }
 
