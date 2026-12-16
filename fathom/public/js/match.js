@@ -12,6 +12,7 @@ export function normalize(input) {
     .replace(/[̀-ͯ]/g, '') // strip accents: Pokémon -> pokemon
     .replace(/&/g, ' and ')
     .replace(/#/g, ' sharp ') // C# and C are different answers
+    .replace(/♀/g, ' female').replace(/♂/g, ' male') // Nidoran♀ / Nidoran♂
     .replace(/-\s*$/, ' minus') // O- (blood type) is not O
     .replace(/['’`".]/g, '') // drop apostrophes and dots: St. Louis -> st louis
     .replace(/[^a-z0-9+]+/g, ' ') // any other punctuation becomes a space
@@ -124,7 +125,21 @@ export function indexPrompt(prompt) {
 
 // Returns { answer: index, how: 'exact' | 'typo' | 'prefix' }, { ambiguous: [indexes] }
 // when the guess could mean more than one answer (e.g. "Bush"), or null.
-export function matchGuess(prompt, guess) {
+//
+// lexicon (optional): a Set of compact keys for every answer in the whole bank.
+// A guess that is itself a known answer elsewhere ("Mali" on a Europe prompt) is a
+// different thing, not a typo, so it is never stretched to a near neighbour ("Malta").
+export function buildLexicon(bank) {
+  const lex = new Set();
+  for (const p of bank) for (const names of p.a) for (const n of names) {
+    const k = compact(n);
+    lex.add(k);
+    lex.add(singular(k));
+  }
+  return lex;
+}
+
+export function matchGuess(prompt, guess, lexicon) {
   const g = compact(guess);
   if (!g) return null;
   const { keys, exact, ambiguous } = indexPrompt(prompt);
@@ -135,6 +150,7 @@ export function matchGuess(prompt, guess) {
   if (ambiguous.has(g)) return { ambiguous: ambiguous.get(g) };
 
   if (g.length < 3) return null;
+  if (lexicon && (lexicon.has(g) || lexicon.has(gs))) return null;
 
   let best = null;
   for (const { key, answer } of keys) {

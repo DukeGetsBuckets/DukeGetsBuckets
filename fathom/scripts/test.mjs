@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { matchGuess, editDistance } from '../public/js/match.js';
+import { matchGuess, editDistance, buildLexicon } from '../public/js/match.js';
 import { depthFor, pickPrompts, shares, MIN_DEPTH, MAX_DEPTH, ROUNDS } from '../public/js/rarity.js';
 
 let passed = 0;
@@ -62,6 +62,22 @@ t('daily pick is deterministic and distinct', () => {
   assert.deepEqual(a, b);
   assert.equal(new Set(a).size, ROUNDS);
   assert.notDeepEqual(a, pickPrompts(bank, 'fathom:2026-12-17').map((p) => p.id));
+});
+
+const lex = buildLexicon(bank);
+const real = (id, g) => { const p = bank.find((x) => x.id === id); const m = matchGuess(p, g, lex); return m && !m.ambiguous ? p.a[m.answer][0] : null; };
+t('real wrong answer is not a typo', () => {
+  const europe = bank.find((p) => /country in Europe/.test(p.q)).id;
+  assert.equal(real(europe, 'mali'), null);
+  assert.equal(real(europe, 'malta'), 'Malta');
+  assert.equal(real(europe, 'frnace'), 'France');
+});
+t('typos still work with lexicon', () => {
+  const dogs = bank.find((p) => /dog breed/i.test(p.q)).id;
+  assert.equal(real(dogs, 'poodel'), 'Poodle');
+  const states = bank.find((p) => p.q === 'Name a US state').id;
+  assert.equal(real(states, 'missisipi'), 'Mississippi');
+  assert.equal(real(states, 'texsa'), 'Texas');
 });
 
 console.log(`${passed} checks passed.`);

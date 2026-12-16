@@ -23,9 +23,10 @@ for (const file of readdirSync(dataDir).filter((f) => f.endsWith('.json')).sort(
     for (const [i, names] of (p.answers || []).entries()) {
       const clean = [...new Set(names.map((n) => String(n).trim()).filter(Boolean))];
       if (!clean.length) { errors.push(`${where}: empty answer #${i}`); continue; }
-      for (const n of clean) {
+      for (const [j, n] of clean.entries()) {
         const k = compact(n);
-        if (owner.has(k) && owner.get(k) !== i) {
+        // An alias may be shared (the game then asks "Which one?"); a display name may not.
+        if (j === 0 && owner.has(k) && owner.get(k) !== i) {
           errors.push(`${where}: "${n}" is shared by "${p.answers[owner.get(k)][0]}" and "${clean[0]}"`);
         }
         owner.set(k, i);
@@ -36,9 +37,12 @@ for (const file of readdirSync(dataDir).filter((f) => f.endsWith('.json')).sort(
     if (p.people) out.p = 1;
     // Every listed name must resolve to its own answer.
     a.forEach((names, i) => {
-      for (const n of names) {
+      for (const [j, n] of names.entries()) {
         const m = matchGuess(out, n);
-        if (!m || m.answer !== i) errors.push(`${where}: "${n}" resolves to ${m ? `"${a[m.answer][0]}"` : 'nothing'}`);
+        if (m && m.answer === i) continue;
+        if (j > 0 && m?.ambiguous?.includes(i)) continue;
+        const got = !m ? 'nothing' : m.ambiguous ? `several: ${m.ambiguous.map((k) => a[k][0]).join(' | ')}` : `"${a[m.answer][0]}"`;
+        errors.push(`${where}: "${n}" resolves to ${got}`);
       }
     });
     delete out._index;

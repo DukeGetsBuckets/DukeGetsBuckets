@@ -1,4 +1,4 @@
-import { matchGuess } from './match.js';
+import { matchGuess, buildLexicon } from './match.js';
 import {
   ROUNDS, SECONDS, MAX_DEPTH, shares, depthFor, zoneFor, pickPrompts, todayKey,
 } from './rarity.js';
@@ -18,6 +18,7 @@ let store = load();
 /* ---------------- State ---------------- */
 let bank = [];
 let byId = new Map();
+let lexicon = null;
 let dive = null; // { kind: 'daily'|'free', key, prompts, rounds: [], total }
 let round = null; // { prompt, start, timer, misses: Set, locked }
 
@@ -265,7 +266,7 @@ $('#answer-form').addEventListener('submit', (e) => {
   const input = $('#answer');
   const guess = input.value.trim();
   if (!guess) return;
-  const m = matchGuess(round.prompt, guess);
+  const m = matchGuess(round.prompt, guess, lexicon);
   const form = $('#answer-form');
   if (m?.ambiguous) {
     const names = m.ambiguous.map((i) => round.prompt.a[i][0]);
@@ -466,6 +467,7 @@ addEventListener('keydown', (e) => {
     const res = await fetch('/data/questions.json');
     bank = await res.json();
     byId = new Map(bank.map((p) => [p.id, p]));
+    lexicon = buildLexicon(bank);
   } catch {
     toast('Couldn’t load the prompts. Check your connection and reload.');
     return;
