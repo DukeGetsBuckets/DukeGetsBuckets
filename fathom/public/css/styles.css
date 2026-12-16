@@ -126,7 +126,7 @@ body[data-screen="home"] .gauge { opacity: 0; }
 /* ---------- Type ---------- */
 .wordmark {
   margin: 0 0 0.15em -0.04em;
-  font-size: clamp(5rem, 17vw, 10.5rem);
+  font-size: clamp(4rem, 15vw, 9.5rem);
   line-height: 0.86;
   font-weight: 800;
   font-stretch: 75%;
@@ -135,24 +135,16 @@ body[data-screen="home"] .gauge { opacity: 0; }
   display: flex;
   flex-wrap: wrap;
 }
-.wordmark .wordmark__owner {
-  flex-basis: 100%;
-  margin: 0 0 0.12em 0.06em;
-  font-size: 0.3em;
-  font-weight: 650;
-  font-stretch: 85%;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  color: var(--biolume);
-  animation-delay: 0s;
-}
 .wordmark span { display: inline-block; animation: sink-in 1.4s var(--ease-sink) both; }
-.wordmark span:nth-child(2) { animation-delay: 0.05s; }
-.wordmark span:nth-child(3) { animation-delay: 0.13s; }
-.wordmark span:nth-child(4) { animation-delay: 0.21s; }
-.wordmark span:nth-child(5) { animation-delay: 0.29s; }
-.wordmark span:nth-child(6) { animation-delay: 0.37s; }
-.wordmark span:nth-child(7) { animation-delay: 0.45s; color: var(--lure); text-shadow: 0 0 38px rgba(244, 211, 94, 0.45); }
+.wordmark span:nth-child(1) { animation-delay: 0.05s; }
+.wordmark span:nth-child(2) { animation-delay: 0.12s; }
+.wordmark span:nth-child(3) { animation-delay: 0.19s; }
+.wordmark span:nth-child(4) { animation-delay: 0.26s; }
+.wordmark span:nth-child(5) { animation-delay: 0.33s; }
+.wordmark span:nth-child(6) { animation-delay: 0.40s; }
+.wordmark span:nth-child(7) { animation-delay: 0.47s; }
+.wordmark span:nth-child(8) { animation-delay: 0.54s; }
+.wordmark span:nth-child(n+5) { color: var(--lure); text-shadow: 0 0 38px rgba(244, 211, 94, 0.45); }
 @keyframes sink-in {
   0% { opacity: 0; transform: translateY(-0.5em); filter: blur(8px); }
   60% { opacity: 1; filter: blur(0); }

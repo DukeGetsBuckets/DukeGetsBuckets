@@ -405,7 +405,7 @@ function showEnd() {
 function shareText() {
   const bars = '▁▂▃▄▅▆▇█';
   const line = dive.rounds.map((r) => (r.aid < 0 ? '·' : bars[Math.min(7, Math.floor((r.depth / MAX_DEPTH) * 8))])).join('');
-  const head = dive.kind === 'daily' ? `Duke’s Fathom, ${dayLabel(dive.key)}` : 'Duke’s Fathom free dive';
+  const head = dive.kind === 'daily' ? `DukeDive, ${dayLabel(dive.key)}` : 'DukeDive free dive';
   return `${head}\n${fmt(dive.total)} fathoms, ${zoneFor(dive.total).name.toLowerCase()}\n${line}\n${location.origin}`;
 }
 
