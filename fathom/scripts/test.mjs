@@ -1,0 +1,67 @@
+// Run with: npm test
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { matchGuess, editDistance } from '../public/js/match.js';
+import { depthFor, pickPrompts, shares, MIN_DEPTH, MAX_DEPTH, ROUNDS } from '../public/js/rarity.js';
+
+let passed = 0;
+const t = (name, fn) => { fn(); passed++; };
+const name = (p, g) => { const m = matchGuess(p, g); return m ? p.a[m.answer][0] : null; };
+
+const animals = { id: 't1', q: 'Name an animal', cat: 'Nature', a: [['Dog'], ['Cat'], ['Horse'], ['Elephant'], ['Giraffe'], ['Hippopotamus', 'Hippo'], ['Mouse'], ['Moose'], ['Octopus'], ['Butterfly']] };
+const states = { id: 't2', q: 'Name a US state', cat: 'Geography', a: [['California'], ['Mississippi'], ['New York'], ['North Carolina'], ['South Carolina'], ['Iowa'], ['Ohio'], ['Utah'], ['Texas']] };
+const people = { id: 't3', q: 'Name a president', cat: 'History', p: 1, a: [['Abraham Lincoln', 'Abe Lincoln'], ['George Washington'], ['John Adams'], ['John Quincy Adams'], ['Theodore Roosevelt', 'Teddy Roosevelt'], ['Franklin D. Roosevelt', 'FDR'], ['Barack Obama'], ['Andrew Jackson']] };
+const teams = { id: 't4', q: 'Name an NBA team', cat: 'Sports', a: [['Los Angeles Lakers', 'Lakers'], ['Golden State Warriors', 'Warriors'], ['Boston Celtics', 'Celtics', 'Boston'], ['Philadelphia 76ers', '76ers', 'Sixers'], ['Chicago Bulls', 'Bulls'], ['Miami Heat', 'Heat'], ['Utah Jazz', 'Jazz'], ['Orlando Magic', 'Magic']] };
+
+t('transposed letters', () => assert.equal(name(animals, 'dgo'), 'Dog'));
+t('case and whitespace', () => assert.equal(name(animals, '  DOG  '), 'Dog'));
+t('plural', () => assert.equal(name(animals, 'horses'), 'Horse'));
+t('article', () => assert.equal(name(animals, 'the elephant'), 'Elephant'));
+t('typo in long word', () => assert.equal(name(animals, 'hipopotamus'), 'Hippopotamus'));
+t('alias', () => assert.equal(name(animals, 'hippo'), 'Hippopotamus'));
+t('two typos', () => assert.equal(name(animals, 'giraf'), 'Giraffe'));
+t('mouse vs moose exact', () => { assert.equal(name(animals, 'moose'), 'Moose'); assert.equal(name(animals, 'mouse'), 'Mouse'); });
+t('prefix', () => assert.equal(name(animals, 'butterfl'), 'Butterfly'));
+t('rejects nonsense', () => assert.equal(name(animals, 'xylophone'), null));
+t('rejects too-short fuzzy', () => assert.equal(name(animals, 'do'), null));
+t('missisipi', () => assert.equal(name(states, 'missisipi'), 'Mississippi'));
+t('spaces ignored', () => assert.equal(name(states, 'newyork'), 'New York'));
+t('carolinas stay apart', () => { assert.equal(name(states, 'north carolna'), 'North Carolina'); assert.equal(name(states, 'south carolina'), 'South Carolina'); });
+t('ohio not iowa', () => { assert.equal(name(states, 'ohio'), 'Ohio'); assert.equal(name(states, 'iowa'), 'Iowa'); });
+t('unique surname', () => assert.equal(name(people, 'lincoln'), 'Abraham Lincoln'));
+t('surname typo', () => assert.equal(name(people, 'obamma'), 'Barack Obama'));
+t('shared surname is refused', () => assert.equal(name(people, 'roosevelt'), null));
+t('shared surname adams refused', () => assert.equal(name(people, 'adams'), null));
+t('initials alias', () => assert.equal(name(people, 'fdr'), 'Franklin D. Roosevelt'));
+t('punctuation', () => assert.equal(name(people, 'franklin d roosevelt'), 'Franklin D. Roosevelt'));
+t('team nickname', () => assert.equal(name(teams, 'lakers'), 'Los Angeles Lakers'));
+t('team digits', () => assert.equal(name(teams, '76ers'), 'Philadelphia 76ers'));
+t('accent stripping', () => assert.equal(name({ id: 'x', a: [['Pokémon'], ['Zelda'], ['Mario'], ['Kirby'], ['Metroid'], ['Halo'], ['Doom'], ['Tetris']] }, 'pokemon'), 'Pokémon'));
+t('edit distance', () => { assert.equal(editDistance('dgo', 'dog'), 1); assert.equal(editDistance('kitten', 'sitting'), 3); });
+
+t('depth bounds', () => {
+  for (let i = 0; i < animals.a.length; i++) {
+    const d = depthFor(animals, i, {});
+    assert.ok(d >= MIN_DEPTH && d <= MAX_DEPTH, `depth ${d}`);
+  }
+  assert.equal(depthFor(animals, 0, {}), MIN_DEPTH);
+  assert.ok(depthFor(animals, 9, {}) > depthFor(animals, 1, {}));
+});
+t('live counts move rarity', () => {
+  const before = depthFor(animals, 9, {});
+  const after = depthFor(animals, 9, { 9: 500 });
+  assert.ok(after < before);
+});
+t('shares sum to 1', () => assert.ok(Math.abs(shares(animals, { 2: 7, '-1': 4 }).reduce((a, b) => a + b, 0) - 1) < 1e-9));
+
+const bank = JSON.parse(readFileSync(new URL('../public/data/questions.json', import.meta.url)));
+t('bank size', () => assert.ok(bank.length >= 500, `only ${bank.length} prompts`));
+t('daily pick is deterministic and distinct', () => {
+  const a = pickPrompts(bank, 'fathom:2026-12-16').map((p) => p.id);
+  const b = pickPrompts(bank, 'fathom:2026-12-16').map((p) => p.id);
+  assert.deepEqual(a, b);
+  assert.equal(new Set(a).size, ROUNDS);
+  assert.notDeepEqual(a, pickPrompts(bank, 'fathom:2026-12-17').map((p) => p.id));
+});
+
+console.log(`${passed} checks passed.`);

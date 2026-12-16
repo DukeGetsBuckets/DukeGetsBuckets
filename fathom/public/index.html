@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fathom</title>
+  <meta name="description" content="A daily trivia dive. Seven prompts, twenty-five seconds each. The rarer your answer, the deeper you sink.">
+  <meta name="theme-color" content="#071a22">
+  <meta property="og:title" content="Fathom">
+  <meta property="og:description" content="Seven prompts. Name what nobody else would, and sink deeper.">
+  <meta property="og:image" content="/img/hero.jpg">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/data/questions.json" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-screen="home">
+  <div class="sea" aria-hidden="true">
+    <div class="sea__art"></div>
+    <canvas class="sea__snow"></canvas>
+    <div class="sea__shade"></div>
+  </div>
+
+  <aside class="gauge" aria-hidden="true">
+    <div class="gauge__ticks"></div>
+    <div class="gauge__marker"><span class="gauge__value">0</span></div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <!-- Home -->
+    <section class="screen screen--home" data-view="home" aria-labelledby="title">
+      <h1 class="wordmark" id="title" aria-label="Fathom">
+        <span>F</span><span>a</span><span>t</span><span>h</span><span>o</span><span>m</span>
+      </h1>
+      <p class="lede">Seven prompts, twenty-five seconds of air each. Name something nobody else would think of, and you sink deeper.</p>
+
+      <div class="home__actions">
+        <button class="btn btn--lure" id="play-daily">Start today’s dive</button>
+        <button class="btn btn--ghost" id="play-free">Free dive</button>
+      </div>
+
+      <div class="home__done" id="home-done" hidden>
+        <p class="home__done-line">You reached <strong id="home-depth">0</strong> fathoms today, in the <span id="home-zone"></span>.</p>
+        <div class="home__actions">
+          <button class="btn btn--lure" id="view-today">See today’s dive</button>
+          <button class="btn btn--ghost" id="play-free-2">Free dive</button>
+        </div>
+        <p class="home__next">Next daily dive in <span id="countdown">--:--:--</span></p>
+      </div>
+
+      <dl class="record" id="record" hidden>
+        <div><dt>Streak</dt><dd id="rec-streak">0</dd></div>
+        <div><dt>Deepest dive</dt><dd id="rec-best">0</dd></div>
+        <div><dt>Days dived</dt><dd id="rec-days">0</dd></div>
+      </dl>
+
+      <nav class="home__links">
+        <button class="link" data-open="how">How scoring works</button>
+        <button class="link" data-open="archive">Past dives</button>
+      </nav>
+    </section>
+
+    <!-- Round -->
+    <section class="screen screen--round" data-view="round" aria-live="polite">
+      <header class="round__head">
+        <p class="round__count"><span id="round-n">1</span> of 7</p>
+        <p class="round__cat" id="round-cat"></p>
+        <button class="link round__quit" id="quit" aria-label="Leave this dive">Leave</button>
+      </header>
+
+      <h2 class="prompt" id="prompt"></h2>
+
+      <div class="air" role="timer" aria-label="Air left">
+        <div class="air__fill" id="air-fill"></div>
+        <span class="air__label"><span id="air-secs">25</span>s of air</span>
+      </div>
+
+      <form class="answer" id="answer-form" autocomplete="off">
+        <label class="sr-only" for="answer">Your answer</label>
+        <input class="answer__input" id="answer" name="answer" type="text" inputmode="text"
+               autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60"
+               placeholder="Type an answer, press Enter">
+        <span class="answer__ping" aria-hidden="true"></span>
+      </form>
+
+      <ul class="misses" id="misses" aria-label="Answers not on the list"></ul>
+
+      <button class="link round__skip" id="skip">Surface without answering</button>
+    </section>
+
+    <!-- Reveal after each prompt -->
+    <section class="screen screen--reveal" data-view="reveal" aria-live="polite">
+      <header class="round__head">
+        <p class="round__count"><span id="rev-n">1</span> of 7</p>
+        <p class="round__cat" id="rev-cat"></p>
+      </header>
+      <h2 class="prompt prompt--small" id="rev-prompt"></h2>
+
+      <div class="catch" id="catch">
+        <p class="catch__answer" id="rev-answer"></p>
+        <p class="catch__note" id="rev-note"></p>
+        <p class="catch__depth"><span class="catch__plus">+</span><span id="rev-depth">0</span><span class="catch__unit">fathoms</span></p>
+      </div>
+
+      <div class="sonar">
+        <div class="sonar__col">
+          <h3>Most said</h3>
+          <ol id="rev-common"></ol>
+        </div>
+        <div class="sonar__col">
+          <h3>Deepest finds</h3>
+          <ol id="rev-rare"></ol>
+        </div>
+      </div>
+      <p class="sonar__total" id="rev-total"></p>
+
+      <button class="btn btn--lure" id="next">Dive deeper</button>
+    </section>
+
+    <!-- Results -->
+    <section class="screen screen--end" data-view="end" aria-labelledby="end-title">
+      <p class="end__kicker" id="end-kind">Today’s dive</p>
+      <h2 class="end__depth" id="end-title"><span id="end-depth">0</span> <span class="end__unit">fathoms</span></h2>
+      <p class="end__zone" id="end-zone"></p>
+
+      <ol class="log" id="log"></ol>
+
+      <div class="end__actions">
+        <button class="btn btn--lure" id="share">Copy result</button>
+        <button class="btn btn--ghost" id="again">Free dive</button>
+        <button class="link" id="home">Back to the surface</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="sheet" id="how">
+    <h2>How scoring works</h2>
+    <p>Each prompt has a full list of accepted answers. Type one before your air runs out. If it’s not on the list, keep trying.</p>
+    <p>A valid answer sinks you between 50 and 850 fathoms. The fewer divers who give that answer, the deeper it takes you. Rarity starts from an estimate of how often people think of each answer, and it’s updated with every real dive.</p>
+    <p>Spelling is forgiving: “dgo” counts as dog, “missisipi” counts as Mississippi, and plurals or a missing “the” don’t matter. For prompts about people, a surname is enough when only one answer has it.</p>
+    <p>A perfect dive is 5,950 fathoms, about the floor of the Challenger Deep.</p>
+    <form method="dialog"><button class="btn btn--ghost">Close</button></form>
+  </dialog>
+
+  <dialog class="sheet" id="archive">
+    <h2>Past dives</h2>
+    <p>Missed a day? Every daily dive from the last two weeks is here.</p>
+    <ul class="archive" id="archive-list"></ul>
+    <form method="dialog"><button class="btn btn--ghost">Close</button></form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
