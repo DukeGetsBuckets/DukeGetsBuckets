@@ -1,8 +1,10 @@
 # DukeDive
 
 A daily trivia dive. Seven open-ended prompts, 25 seconds of air each. Every
-valid answer sinks you 50 to 850 fathoms, and the rarer the answer, the deeper
-you go. A perfect dive is 5,950 fathoms, about the floor of the Challenger Deep.
+valid answer lands in one of seven rarity tiers, worth 1 to 7 points:
+Splash, Shallows, Reef, Open water, Twilight, Deep cut and, rarest of all,
+1 in DukeDive. A perfect dive scores 49. The ocean artwork follows you down as
+you play, through three painted levels to the trench floor.
 
 - **Lenient spelling.** Typos, swapped letters, plurals, accents, a missing
   "the" and spacing are all forgiven ("dgo" counts as dog). For prompts about
@@ -19,8 +21,8 @@ you go. A perfect dive is 5,950 fathoms, about the floor of the Challenger Deep.
 | `data/*.json` | The question bank, one file per topic (format in `data/SPEC.md`) |
 | `scripts/build-questions.mjs` | Validates the bank and writes `public/data/questions.json` |
 | `scripts/test.mjs` | Matching, scoring and bank checks |
-| `public/` | The game: plain HTML, CSS and ES modules, no build step |
-| `src/worker.js` | Cloudflare Worker: `/api/answer` and `/api/counts`, static files for everything else |
+| `public/` | The game: plain HTML, CSS and ES modules |
+| `src/worker.js` | Cloudflare Worker: `/api/answer` and `/api/counts`, plus the static files packed by `scripts/build-static.mjs` |
 
 ## Develop
 

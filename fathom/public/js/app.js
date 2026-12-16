@@ -1,12 +1,11 @@
 import { matchGuess, buildLexicon } from './match.js';
 import {
-  ROUNDS, SECONDS, MAX_DEPTH, shares, depthFor, zoneFor, pickPrompts, todayKey,
+  ROUNDS, SECONDS, TIERS, MAX_SCORE, shares, tierFor, tierForShare, overallTier, pickPrompts, todayKey,
 } from './rarity.js';
 
 const $ = (sel) => document.querySelector(sel);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const FULL_DIVE = ROUNDS * MAX_DEPTH;
-const STORE = 'fathom:v1';
+const STORE = 'dukedive:v2';
 
 /* ---------------- Storage ---------------- */
 const load = () => {
@@ -23,36 +22,57 @@ let dive = null; // { kind: 'daily'|'free', key, prompts, rounds: [], total }
 let round = null; // { prompt, start, timer, misses: Set, locked }
 
 /* ---------------- The sea ---------------- */
-const art = document.createElement('img');
-art.alt = '';
-art.decoding = 'async';
-art.src = '/img/hero.webp';
-art.addEventListener('load', () => setDepth(currentDepth, true));
-$('.sea__art').append(art);
+// The ocean is three stacked paintings, shown zoomed in. It follows the diver down:
+// every round sinks you a little, and rarer answers sink you further.
+const STEP_START = 0.5; // when a prompt appears
+const STEP_ANSWER = 0.5; // plus the tier level when it's answered
+const FULL_DIVE = ROUNDS * (STEP_START + STEP_ANSWER + TIERS.length); // 56
+
+const column = document.createElement('div');
+column.className = 'sea__column';
+for (const src of ['/img/hero.webp', '/img/deep-1.webp', '/img/deep-2.webp']) {
+  const img = document.createElement('img');
+  img.alt = '';
+  img.decoding = 'async';
+  img.src = src;
+  img.addEventListener('load', () => setDepth(currentDepth, true));
+  column.append(img);
+}
+$('.sea__art').append(column);
 
 let currentDepth = 0;
-function setDepth(fathoms, instant = false) {
-  currentDepth = fathoms;
-  const t = Math.min(1, fathoms / FULL_DIVE);
+function setDepth(progress, instant = false) {
+  currentDepth = progress;
+  const t = Math.min(1, progress / FULL_DIVE);
   document.documentElement.style.setProperty('--dive', t.toFixed(4));
-  const travel = Math.max(0, art.offsetHeight - innerHeight);
-  if (instant) art.style.transition = 'none';
-  art.style.setProperty('--pan', `${(-t * travel).toFixed(1)}px`);
-  if (instant) requestAnimationFrame(() => { art.style.transition = ''; });
-  countTo($('.gauge__value'), fathoms, 2000);
+  const travel = Math.max(0, column.offsetHeight - innerHeight);
+  if (instant) column.style.transition = 'none';
+  column.style.setProperty('--pan', `${(-t * travel).toFixed(1)}px`);
+  if (instant) requestAnimationFrame(() => { column.style.transition = ''; });
+  const level = [...TIERS].reverse().find((tier) => t >= levelMark(tier.level));
+  $('#gauge-level').textContent = t === 0 ? 'Surface' : level ? level.name : 'Surface';
 }
 addEventListener('resize', () => setDepth(currentDepth, true));
 
-// Gauge ticks every 1,000 fathoms
+// Where a level begins: a finished dive whose answers average this tier
+// (rounded, as overallTier does) comes to rest at or below this mark.
+const levelMark = (level) => (ROUNDS * (STEP_START + STEP_ANSWER + level - 0.5)) / FULL_DIVE;
+
+const progressOf = (rounds, started = false) =>
+  rounds.reduce((sum, r) => sum + STEP_START + STEP_ANSWER + r.level, 0) + (started ? STEP_START : 0);
+
+// Gauge: the seven levels of the dive, from Splash near the top to 1 in DukeDive on the floor.
 (() => {
   const ticks = $('.gauge__ticks');
-  for (let f = 1000; f < FULL_DIVE; f += 1000) {
+  for (const tier of TIERS) {
     const el = document.createElement('div');
-    el.className = 'gauge__tick';
-    el.style.top = `${(f / FULL_DIVE) * 100}%`;
-    el.innerHTML = `<span>${fmt(f)}</span>`;
+    el.className = `gauge__tick t${tier.level}`;
+    el.style.top = `${levelMark(tier.level) * 100}%`;
+    el.innerHTML = `<span>${tier.name}</span>`;
     ticks.append(el);
   }
+  $('#legend').innerHTML = TIERS.slice().reverse()
+    .map((t) => `<li class="t${t.level}"><b>${t.name}</b><span>${t.blurb}</span></li>`).join('');
 })();
 
 // Marine snow: slow organic particles that rush upward when you sink.
@@ -179,13 +199,13 @@ function renderHome() {
   const playBtn = $('#play-daily');
   playBtn.textContent = today && !done ? `Continue today’s dive (${today.rounds.length + 1} of ${ROUNDS})` : 'Start today’s dive';
   if (done) {
-    $('#home-depth').textContent = fmt(today.total);
-    $('#home-zone').textContent = zoneFor(today.total).name.toLowerCase();
+    $('#home-score').textContent = today.total;
+    $('#home-tier').textContent = overallTier(today.total).name;
   }
   const played = Object.values(store.days).filter((d) => d.done);
   $('#record').hidden = !played.length;
   $('#rec-streak').textContent = streak();
-  $('#rec-best').textContent = fmt(Math.max(0, ...played.map((d) => d.total), store.bestFree || 0));
+  $('#rec-best').textContent = Math.max(0, ...played.map((d) => d.total), store.bestFree || 0);
   $('#rec-days').textContent = played.length;
   setDepth(0);
   show('home');
@@ -211,10 +231,10 @@ function startDaily(key = todayKey()) {
   // A round left mid-way counts as surfaced without an answer.
   if (saved.started === saved.rounds.length && saved.rounds.length < ROUNDS) {
     const p = dive.prompts[saved.rounds.length];
-    saved.rounds.push({ q: p.id, guess: null, aid: -1, depth: 0 });
+    saved.rounds.push({ q: p.id, guess: null, aid: -1, level: 0 });
   }
   save();
-  setDepth(dive.total, true);
+  setDepth(progressOf(dive.rounds), true);
   nextRound();
 }
 
@@ -240,6 +260,7 @@ function nextRound() {
   input.disabled = false;
   $('.air').classList.remove('is-low');
   show('round');
+  setDepth(progressOf(dive.rounds, true));
   input.focus({ preventScroll: true });
   runAir();
 }
@@ -307,10 +328,10 @@ async function lockIn(guess, match, reason = 'answer') {
   const aid = match ? match.answer : -1;
   const res = await api('/api/answer', { q: p.id, a: aid });
   const counts = res?.counts || {};
-  const depth = match ? depthFor(p, aid, counts) : 0;
-  const entry = { q: p.id, guess, aid, depth, typo: Boolean(match) && match.how !== 'exact', reason };
+  const level = match ? tierFor(p, aid, counts).level : 0;
+  const entry = { q: p.id, guess, aid, level, typo: Boolean(match) && match.how !== 'exact', reason };
   dive.rounds.push(entry);
-  dive.total += depth;
+  dive.total += level;
   if (dive.kind === 'daily') {
     const d = store.days[dive.key];
     d.rounds = dive.rounds; d.total = dive.total; delete d.started;
@@ -332,20 +353,23 @@ function reveal(entry, counts) {
   c.classList.toggle('is-empty', entry.aid < 0);
   if (entry.aid < 0) {
     $('#rev-answer').textContent = entry.reason === 'air' ? 'Out of air' : 'Surfaced';
-    $('#rev-note').textContent = 'No answer this time. You hold your depth.';
+    $('#rev-note').textContent = 'No answer this time, so no points.';
   } else {
     const name = p.a[entry.aid][0];
     $('#rev-answer').textContent = name;
     const counted = entry.typo ? `Counted “${entry.guess}” as ${name}. ` : '';
     $('#rev-note').textContent = counted + oneIn(s[entry.aid]);
   }
-  const d = $('#rev-depth');
-  d.dataset.value = 0;
-  d.textContent = '0';
-  countTo(d, entry.depth, 1400);
+  const tier = $('#rev-tier');
+  tier.className = `tier t${entry.level}`;
+  $('#rev-tier-name').textContent = entry.level ? TIERS[entry.level - 1].name : 'No points';
+  tier.querySelectorAll('.tier__pips li').forEach((li, k) => {
+    li.classList.toggle('is-on', k < entry.level);
+    li.style.animationDelay = `${0.25 + k * 0.09}s`;
+  });
 
   const max = s[order[0]];
-  const row = (idx) => `<li class="${idx === entry.aid ? 'is-yours' : ''}"><span>${esc(p.a[idx][0])}</span><span class="bar"><i style="transform:scaleX(${Math.max(0.02, s[idx] / max).toFixed(3)})"></i></span></li>`;
+  const row = (idx) => `<li class="${idx === entry.aid ? 'is-yours' : ''}"><span>${esc(p.a[idx][0])} <em class="t${tierForShare(s[idx]).level}">${tierForShare(s[idx]).name}</em></span><span class="bar"><i style="transform:scaleX(${Math.max(0.02, s[idx] / max).toFixed(3)})"></i></span></li>`;
   $('#rev-common').innerHTML = order.slice(0, 3).map(row).join('');
   $('#rev-rare').innerHTML = order.slice(-3).reverse().map(row).join('');
   const rank = order.indexOf(entry.aid) + 1;
@@ -356,8 +380,8 @@ function reveal(entry, counts) {
   $('#next').textContent = i >= ROUNDS ? 'See your dive' : 'Dive deeper';
   show('reveal');
   $('#next').focus({ preventScroll: true });
-  setDepth(dive.total);
-  if (entry.depth) snow.burst(1 + (entry.depth / MAX_DEPTH) * 4);
+  setDepth(progressOf(dive.rounds));
+  if (entry.level) snow.burst(entry.level * 0.8);
 }
 
 $('#next').addEventListener('click', () => (dive.rounds.length >= ROUNDS ? finish() : nextRound()));
@@ -374,13 +398,15 @@ function finish() {
 }
 
 function showEnd() {
-  const zone = zoneFor(dive.total);
+  const overall = overallTier(dive.total);
   $('#end-kind').textContent = dive.kind === 'free' ? 'Free dive'
     : dive.key === todayKey() ? 'Today’s dive' : `Dive for ${dayLabel(dive.key)}`;
-  const el = $('#end-depth');
+  const el = $('#end-score');
   el.dataset.value = 0;
-  countTo(el, dive.total, 1800);
-  $('#end-zone').textContent = dive.total >= FULL_DIVE ? 'You touched the floor of the Challenger Deep.' : `You reached the ${zone.name.toLowerCase()}.`;
+  countTo(el, dive.total, 1600);
+  const title = $('#end-title');
+  title.textContent = overall.name;
+  title.className = `end__tier t${overall.level}`;
 
   $('#log').innerHTML = dive.rounds.map((r, i) => {
     const p = byId.get(r.q);
@@ -390,23 +416,25 @@ function showEnd() {
       <summary>
         <span class="log__q">${i + 1}. ${esc(p.q)}</span>
         <span class="log__a ${r.aid < 0 ? 'is-empty' : ''}">${ans}</span>
-        <span class="log__d">${r.depth ? fmt(r.depth) : '0'}</span>
-        <span class="log__bar"><i style="transform:scaleX(${(r.depth / MAX_DEPTH).toFixed(3)});animation-delay:${0.15 * i}s"></i></span>
+        <span class="log__d t${r.level}">${r.level ? TIERS[r.level - 1].name : 'No points'}</span>
+        <span class="log__bar t${r.level}"><i style="transform:scaleX(${(r.level / TIERS.length).toFixed(3)});animation-delay:${0.15 * i}s"></i></span>
       </summary>
       <p class="log__hint">All ${fmt(p.a.length)} accepted answers, most said first</p>
       <ul class="log__all">${all}</ul>
     </details></li>`;
   }).join('');
   $('#again').textContent = dive.kind === 'free' ? 'Dive again' : 'Free dive';
-  setDepth(dive.total);
+  setDepth(progressOf(dive.rounds));
   show('end');
 }
 
 function shareText() {
   const bars = '▁▂▃▄▅▆▇█';
-  const line = dive.rounds.map((r) => (r.aid < 0 ? '·' : bars[Math.min(7, Math.floor((r.depth / MAX_DEPTH) * 8))])).join('');
+  const line = dive.rounds.map((r) => (r.level ? bars[r.level] : '·')).join('');
   const head = dive.kind === 'daily' ? `DukeDive, ${dayLabel(dive.key)}` : 'DukeDive free dive';
-  return `${head}\n${fmt(dive.total)} fathoms, ${zoneFor(dive.total).name.toLowerCase()}\n${line}\n${location.origin}`;
+  const best = Math.max(0, ...dive.rounds.map((r) => r.level));
+  const bestLine = best ? `\nBest catch: ${TIERS[best - 1].name}` : '';
+  return `${head}\n${dive.total}/${MAX_SCORE}, rated ${overallTier(dive.total).name}${bestLine}\n${line}\n${location.origin}`;
 }
 
 $('#share').addEventListener('click', async () => {
@@ -446,7 +474,7 @@ function renderArchive() {
     const rec = store.days[key];
     const li = document.createElement('li');
     const btn = document.createElement('button');
-    const status = rec?.done ? `${fmt(rec.total)} fathoms` : rec ? 'In progress' : 'Not dived';
+    const status = rec?.done ? `${rec.total} of ${MAX_SCORE}` : rec ? 'In progress' : 'Not dived';
     btn.innerHTML = `<span>${k === 0 ? 'Today' : esc(dayLabel(key))}</span><span class="done">${status}</span>`;
     btn.addEventListener('click', () => { $('#archive').close(); startDaily(key); });
     li.append(btn);

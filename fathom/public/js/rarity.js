@@ -1,14 +1,12 @@
-// Rarity and depth scoring.
+// Rarity tiers.
 //
 // Every answer has a prior popularity taken from its position in the answer
 // list (lists are ordered from most to least commonly given). Live answer
-// counts from other divers are blended in as they arrive, so the scores
+// counts from other divers are blended in as they arrive, so the tiers
 // sharpen as more people play.
 
 export const ROUNDS = 7;
 export const SECONDS = 25;
-export const MAX_DEPTH = 850; // fathoms per answer; 7 x 850 = 5,950, about the floor of the Challenger Deep
-export const MIN_DEPTH = 50; // the most common valid answer still gets you under the surface
 const PRIOR_WEIGHT = 40; // how many imaginary divers the prior is worth
 
 export function priorShares(n) {
@@ -25,22 +23,35 @@ export function shares(prompt, counts = {}) {
   return prior.map((p, i) => ((counts[i] || 0) + PRIOR_WEIGHT * p) / (total + PRIOR_WEIGHT));
 }
 
-export function depthFor(prompt, answerIndex, counts) {
-  const s = shares(prompt, counts);
-  const max = Math.max(...s);
-  const rel = s[answerIndex] / max; // 1 for the most common answer, -> 0 for the rarest
-  return Math.round(MIN_DEPTH + (MAX_DEPTH - MIN_DEPTH) * (1 - Math.pow(rel, 0.4)));
+// Seven rarity tiers, from what nearly everyone says to what almost nobody does.
+// An answer lands in the rarest tier whose `under` is above its share of divers.
+export const TIERS = [
+  { level: 1, name: 'Splash', under: Infinity, blurb: 'Plenty of divers say this' },
+  { level: 2, name: 'Shallows', under: 0.18, blurb: 'A popular pick' },
+  { level: 3, name: 'Reef', under: 0.1, blurb: 'Off the obvious path' },
+  { level: 4, name: 'Open water', under: 0.05, blurb: 'Most divers miss this' },
+  { level: 5, name: 'Twilight', under: 0.025, blurb: 'Getting rare' },
+  { level: 6, name: 'Deep cut', under: 0.01, blurb: 'Very few divers find this' },
+  { level: 7, name: '1 in DukeDive', under: 0.004, blurb: 'Almost nobody says this' },
+];
+export const MAX_SCORE = ROUNDS * TIERS.length; // 49
+
+export function tierForShare(share) {
+  let tier = TIERS[0];
+  for (const t of TIERS) if (share < t.under) tier = t;
+  return tier;
 }
 
-// Real ocean zones, converted to fathoms (1 fathom = 6 ft = 1.8288 m).
-export const ZONES = [
-  { name: 'Sunlight zone', to: 109 },
-  { name: 'Twilight zone', to: 547 },
-  { name: 'Midnight zone', to: 2187 },
-  { name: 'Abyssal zone', to: 3281 },
-  { name: 'Hadal zone', to: Infinity },
-];
-export const zoneFor = (fathoms) => ZONES.find((z) => fathoms < z.to) || ZONES[ZONES.length - 1];
+export function tierFor(prompt, answerIndex, counts) {
+  const share = shares(prompt, counts)[answerIndex];
+  return { ...tierForShare(share), share };
+}
+
+// Overall rating for a finished dive: the tier of the average answer.
+export function overallTier(score, rounds = ROUNDS) {
+  const avg = Math.min(TIERS.length, Math.max(1, Math.round(score / rounds)));
+  return TIERS[avg - 1];
+}
 
 // Seeded PRNG so every diver gets the same daily prompts.
 export function seeded(str) {

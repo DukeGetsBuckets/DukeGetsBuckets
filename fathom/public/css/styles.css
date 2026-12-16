@@ -24,6 +24,14 @@
   --foam-dim: rgba(230, 242, 238, 0.62);
   --foam-faint: rgba(230, 242, 238, 0.16);
   --biolume: #9ff2dc;
+  /* Tier scale: cold and dim at the surface, warming to the anglerfish lure at the bottom */
+  --t1: #6d8e8a;
+  --t2: #7fb4ab;
+  --t3: #8fd6c6;
+  --t4: #9ff2dc;
+  --t5: #c3f0a2;
+  --t6: #e3e27c;
+  --t7: #f4d35e;
   --lure: #f4d35e;
   --coral: #ff8a7a;
 
@@ -57,14 +65,22 @@ button, input { font: inherit; color: inherit; }
   position: absolute; inset: 0 auto 0 0; width: var(--art-w); overflow: hidden;
   background: var(--midnight);
 }
-.sea__art img {
+.sea__column {
   position: absolute; left: 50%; top: 0;
-  width: max(100%, 95vh);
-  height: auto;
+  /* Zoomed in: the painting is wider than the column, so each screen shows a close-up slice. */
+  width: max(160%, 120vh);
   transform: translate3d(-50%, var(--pan, 0px), 0);
-  transition: transform 2.4s var(--ease-sink);
+  transition: transform 2.6s var(--ease-sink);
   will-change: transform;
 }
+.sea__column img { display: block; width: 100%; height: auto; }
+/* Blend the seams: each painting fades into the one above it. */
+.sea__column img + img {
+  margin-top: -3%;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 7%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 7%);
+}
+@media (min-width: 900px) { .sea__column { width: max(150%, 70vh); } }
 .sea__snow { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sea__shade {
   position: absolute; inset: 0;
@@ -88,15 +104,19 @@ button, input { font: inherit; color: inherit; }
   width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
   background: var(--lure);
   box-shadow: 0 0 0 4px rgba(244, 211, 94, 0.15), 0 0 22px 4px rgba(244, 211, 94, 0.45);
-  transition: top 2.4s var(--ease-sink);
+  transition: top 2.6s var(--ease-sink);
 }
-.gauge__value {
+.gauge__level {
   position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
-  font-size: 0.8125rem; font-weight: 600; color: var(--lure); font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  font-size: 0.8125rem; font-weight: 650; color: var(--lure); white-space: nowrap;
+  padding: 0.15em 0.5em; border-radius: 6px; background: rgba(3, 10, 15, 0.7);
 }
+.gauge__tick span { color: var(--tier); opacity: 0.75; }
 body[data-screen="home"] .gauge { opacity: 0; }
-@media (max-width: 899px) { .gauge__value { display: none; } }
+/* The level label belongs to the finished dive; mid-dive the marker alone shows progress. */
+.gauge__level { opacity: 0; transition: opacity 0.6s 2s; }
+body[data-screen="end"] .gauge__level { opacity: 1; }
+@media (max-width: 899px) { .gauge__level { display: none; } }
 .gauge { transition: opacity 0.6s; }
 
 /* ---------- Stage ---------- */
@@ -119,7 +139,7 @@ body[data-screen="home"] .gauge { opacity: 0; }
   .sea__snow { left: 0; }
   .gauge { right: auto; left: calc(44vw - 40px); }
   .gauge__tick span { display: block; }
-  .gauge__value { right: auto; left: 18px; }
+  .gauge__level { right: auto; left: 18px; }
   .stage { margin-left: 44vw; padding: 48px 6vw 48px 5vw; }
 }
 
@@ -262,14 +282,6 @@ body[data-screen="home"] .gauge { opacity: 0; }
 }
 .catch.is-empty .catch__answer { color: var(--foam-dim); }
 .catch__note { margin: 0.4rem 0 0; color: var(--foam-dim); min-height: 1.5em; }
-.catch__depth {
-  margin: 0.8rem 0 0; color: var(--lure); font-weight: 700; font-stretch: 80%;
-  font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 30px rgba(244, 211, 94, 0.3);
-}
-.catch__plus { opacity: 0.6; margin-right: 0.04em; }
-.catch__unit { font-size: 0.38em; font-weight: 600; margin-left: 0.4em; color: var(--foam-dim); text-shadow: none; }
-
 .sonar { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .sonar h3 { margin: 0 0 0.6rem; font-size: 0.9375rem; font-weight: 600; color: var(--foam-dim); }
 .sonar ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -281,15 +293,38 @@ body[data-screen="home"] .gauge { opacity: 0; }
 .sonar__total { color: var(--foam-dim); font-size: 0.9375rem; margin: 1.4rem 0 1.8rem; }
 @keyframes grow { from { transform: scaleX(0); } }
 
+/* ---------- Tiers ---------- */
+.t1 { --tier: var(--t1); } .t2 { --tier: var(--t2); } .t3 { --tier: var(--t3); } .t4 { --tier: var(--t4); }
+.t5 { --tier: var(--t5); } .t6 { --tier: var(--t6); } .t7 { --tier: var(--t7); } .t0 { --tier: var(--foam-dim); }
+
+.tier { margin-top: 1rem; }
+.tier__name {
+  margin: 0; color: var(--tier); font-weight: 750; font-stretch: 80%; letter-spacing: -0.02em;
+  font-size: clamp(2.2rem, 5.5vw, 3.4rem); line-height: 1;
+  animation: surface-in 0.6s 0.15s var(--ease-sink) both;
+}
+.tier.t7 .tier__name { text-shadow: 0 0 34px rgba(244, 211, 94, 0.55); }
+.tier__pips { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0.8rem 0 0; }
+.tier__pips li { width: 26px; height: 6px; border-radius: 3px; background: var(--foam-faint); }
+.tier__pips li.is-on { background: var(--tier); box-shadow: 0 0 10px color-mix(in srgb, var(--tier) 60%, transparent); animation: pip 0.4s var(--ease-sink) both; }
+@keyframes pip { from { transform: scaleX(0.2); opacity: 0; } }
+
+.sonar em { font-style: normal; font-size: 0.8125rem; color: var(--tier); margin-left: 0.35em; }
+
+.legend { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 6px; }
+.legend li { display: grid; grid-template-columns: 8.5rem 1fr; gap: 12px; align-items: baseline; }
+.legend b { color: var(--tier); font-weight: 650; }
+.legend span { color: var(--foam-dim); font-size: 0.9375rem; }
+
 /* ---------- End ---------- */
 .end__kicker { margin: 0; color: var(--foam-dim); }
-.end__depth {
-  margin: 0.1rem 0 0; font-size: clamp(4rem, 12vw, 7.5rem); line-height: 0.9; font-weight: 800;
-  font-stretch: 75%; letter-spacing: -0.04em; color: var(--lure); font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 60px rgba(244, 211, 94, 0.35);
+.end__tier {
+  margin: 0.1rem 0 0; font-size: clamp(3.4rem, 10vw, 6.5rem); line-height: 0.92; font-weight: 800;
+  font-stretch: 75%; letter-spacing: -0.04em; color: var(--tier);
+  text-shadow: 0 0 60px color-mix(in srgb, var(--tier) 35%, transparent);
 }
-.end__unit { font-size: 0.3em; font-weight: 600; letter-spacing: 0; color: var(--foam-dim); text-shadow: none; }
-.end__zone { margin: 0.6rem 0 2rem; font-size: 1.25rem; }
+.end__score { margin: 0.6rem 0 2rem; font-size: 1.25rem; color: var(--foam-dim); }
+.end__score span { color: var(--foam); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .log { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; gap: 4px; }
 .log > li { border-top: 1px solid var(--foam-faint); }
@@ -301,9 +336,9 @@ body[data-screen="home"] .gauge { opacity: 0; }
 .log__q { color: var(--foam-dim); font-size: 0.875rem; grid-column: 1 / -1; }
 .log__a { font-weight: 600; font-size: 1.0625rem; }
 .log__a.is-empty { color: var(--foam-dim); font-weight: 400; }
-.log__d { color: var(--lure); font-weight: 700; font-variant-numeric: tabular-nums; }
+.log__d { color: var(--tier); font-weight: 650; white-space: nowrap; }
 .log__bar { grid-column: 1 / -1; height: 3px; background: var(--foam-faint); border-radius: 3px; overflow: hidden; margin-top: 6px; }
-.log__bar i { display: block; height: 100%; background: var(--lure); transform-origin: left; animation: grow 1.2s var(--ease-sink) both; }
+.log__bar i { display: block; height: 100%; background: var(--tier); transform-origin: left; animation: grow 1.2s var(--ease-sink) both; }
 .log__all { columns: 3 10ch; column-gap: 18px; padding: 0 0 1rem; margin: 0; list-style: none; font-size: 0.875rem; color: var(--foam-dim); }
 .log__all li { break-inside: avoid; padding: 1px 0; }
 .log__all li.is-yours { color: var(--biolume); font-weight: 600; }

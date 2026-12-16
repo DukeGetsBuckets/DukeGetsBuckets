@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchGuess, editDistance, buildLexicon } from '../public/js/match.js';
-import { depthFor, pickPrompts, shares, MIN_DEPTH, MAX_DEPTH, ROUNDS } from '../public/js/rarity.js';
+import { tierFor, tierForShare, overallTier, pickPrompts, shares, TIERS, ROUNDS } from '../public/js/rarity.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; };
@@ -39,18 +39,25 @@ t('team digits', () => assert.equal(name(teams, '76ers'), 'Philadelphia 76ers'))
 t('accent stripping', () => assert.equal(name({ id: 'x', a: [['Pokémon'], ['Zelda'], ['Mario'], ['Kirby'], ['Metroid'], ['Halo'], ['Doom'], ['Tetris']] }, 'pokemon'), 'Pokémon'));
 t('edit distance', () => { assert.equal(editDistance('dgo', 'dog'), 1); assert.equal(editDistance('kitten', 'sitting'), 3); });
 
-t('depth bounds', () => {
-  for (let i = 0; i < animals.a.length; i++) {
-    const d = depthFor(animals, i, {});
-    assert.ok(d >= MIN_DEPTH && d <= MAX_DEPTH, `depth ${d}`);
+t('seven tiers, rarer is higher', () => {
+  assert.equal(TIERS.length, 7);
+  assert.equal(TIERS[6].name, '1 in DukeDive');
+  assert.equal(tierForShare(0.5).level, 1);
+  assert.equal(tierForShare(0.001).level, 7);
+  for (let i = 1; i < animals.a.length; i++) {
+    assert.ok(tierFor(animals, i, {}).level >= tierFor(animals, i - 1, {}).level);
   }
-  assert.equal(depthFor(animals, 0, {}), MIN_DEPTH);
-  assert.ok(depthFor(animals, 9, {}) > depthFor(animals, 1, {}));
+  assert.equal(tierFor(animals, 0, {}).level, 1);
 });
 t('live counts move rarity', () => {
-  const before = depthFor(animals, 9, {});
-  const after = depthFor(animals, 9, { 9: 500 });
-  assert.ok(after < before);
+  const big = { id: 'b', a: Array.from({ length: 200 }, (_, i) => [`x${i}`]) };
+  assert.equal(tierFor(big, 199, {}).level, 7);
+  assert.ok(tierFor(big, 199, { 199: 500 }).level < 7);
+});
+t('overall tier', () => {
+  assert.equal(overallTier(49).name, '1 in DukeDive');
+  assert.equal(overallTier(0).name, 'Splash');
+  assert.equal(overallTier(28).level, 4);
 });
 t('shares sum to 1', () => assert.ok(Math.abs(shares(animals, { 2: 7, '-1': 4 }).reduce((a, b) => a + b, 0) - 1) < 1e-9));
 

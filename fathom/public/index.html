@@ -23,7 +23,7 @@
 
   <aside class="gauge" aria-hidden="true">
     <div class="gauge__ticks"></div>
-    <div class="gauge__marker"><span class="gauge__value">0</span></div>
+    <div class="gauge__marker"><span class="gauge__level" id="gauge-level">Surface</span></div>
   </aside>
 
   <main class="stage" id="stage">
@@ -32,7 +32,7 @@
       <h1 class="wordmark" id="title" aria-label="DukeDive">
         <span>D</span><span>u</span><span>k</span><span>e</span><span>D</span><span>i</span><span>v</span><span>e</span>
       </h1>
-      <p class="lede">Seven prompts, twenty-five seconds of air each. Name something nobody else would think of, and you sink deeper.</p>
+      <p class="lede">Seven prompts, twenty-five seconds of air each. Name something nobody else would think of, and dive for a 1 in DukeDive.</p>
 
       <div class="home__actions">
         <button class="btn btn--lure" id="play-daily">Start today’s dive</button>
@@ -40,7 +40,7 @@
       </div>
 
       <div class="home__done" id="home-done" hidden>
-        <p class="home__done-line">You reached <strong id="home-depth">0</strong> fathoms today, in the <span id="home-zone"></span>.</p>
+        <p class="home__done-line">Today you scored <strong id="home-score">0</strong> of 49. Your dive rates <span id="home-tier"></span>.</p>
         <div class="home__actions">
           <button class="btn btn--lure" id="view-today">See today’s dive</button>
           <button class="btn btn--ghost" id="play-free-2">Free dive</button>
@@ -50,7 +50,7 @@
 
       <dl class="record" id="record" hidden>
         <div><dt>Streak</dt><dd id="rec-streak">0</dd></div>
-        <div><dt>Deepest dive</dt><dd id="rec-best">0</dd></div>
+        <div><dt>Best score</dt><dd id="rec-best">0</dd></div>
         <div><dt>Days dived</dt><dd id="rec-days">0</dd></div>
       </dl>
 
@@ -99,7 +99,10 @@
       <div class="catch" id="catch">
         <p class="catch__answer" id="rev-answer"></p>
         <p class="catch__note" id="rev-note"></p>
-        <p class="catch__depth"><span class="catch__plus">+</span><span id="rev-depth">0</span><span class="catch__unit">fathoms</span></p>
+        <div class="tier" id="rev-tier">
+          <p class="tier__name" id="rev-tier-name"></p>
+          <ol class="tier__pips" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+        </div>
       </div>
 
       <div class="sonar">
@@ -120,8 +123,8 @@
     <!-- Results -->
     <section class="screen screen--end" data-view="end" aria-labelledby="end-title">
       <p class="end__kicker" id="end-kind">Today’s dive</p>
-      <h2 class="end__depth" id="end-title"><span id="end-depth">0</span> <span class="end__unit">fathoms</span></h2>
-      <p class="end__zone" id="end-zone"></p>
+      <h2 class="end__tier" id="end-title"></h2>
+      <p class="end__score"><span id="end-score">0</span> of 49</p>
 
       <ol class="log" id="log"></ol>
 
@@ -136,9 +139,10 @@
   <dialog class="sheet" id="how">
     <h2>How scoring works</h2>
     <p>Each prompt has a full list of accepted answers. Type one before your air runs out. If it’s not on the list, keep trying.</p>
-    <p>A valid answer sinks you between 50 and 850 fathoms. The fewer divers who give that answer, the deeper it takes you. Rarity starts from an estimate of how often people think of each answer, and it’s updated with every real dive.</p>
+    <p>Every valid answer lands in one of seven tiers, based on how many divers give it. Rarer answers rank higher and score more, from 1 point for Splash to 7 for 1 in DukeDive. A perfect dive scores 49.</p>
+    <ol class="legend" id="legend"></ol>
+    <p>Rarity starts from an estimate of how often people think of each answer, and it’s updated with every real dive.</p>
     <p>Spelling is forgiving: “dgo” counts as dog, “missisipi” counts as Mississippi, and plurals or a missing “the” don’t matter. For prompts about people, a surname is enough when only one answer has it.</p>
-    <p>A perfect dive is 5,950 fathoms, about the floor of the Challenger Deep.</p>
     <form method="dialog"><button class="btn btn--ghost">Close</button></form>
   </dialog>
 
