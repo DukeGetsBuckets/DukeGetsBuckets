@@ -11,6 +11,8 @@ export function normalize(input) {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '') // strip accents: Pokémon -> pokemon
     .replace(/&/g, ' and ')
+    .replace(/#/g, ' sharp ') // C# and C are different answers
+    .replace(/-\s*$/, ' minus') // O- (blood type) is not O
     .replace(/['’`".]/g, '') // drop apostrophes and dots: St. Louis -> st louis
     .replace(/[^a-z0-9+]+/g, ' ') // any other punctuation becomes a space
     .trim()
