@@ -59,14 +59,15 @@ addEventListener('resize', () => setDepth(currentDepth, true));
 
 const metersOf = (rounds) => rounds.reduce((sum, r) => sum + (r.points || 0), 0) * METERS_PER_POINT;
 
-// Gauge: a mark every 1,000 m down to the floor at 7,000 m.
+// Gauge: a depth tape. The marker stays put and a 1,000 m window of the ruler
+// scrolls under it, a mark every 50 m and a label every 100 m.
 (() => {
   const ticks = $('.gauge__ticks');
-  for (let m = 1000; m < MAX_METERS; m += 1000) {
+  for (let m = 0; m <= MAX_METERS; m += 50) {
     const el = document.createElement('div');
-    el.className = 'gauge__tick';
+    el.className = `gauge__tick${m % 100 ? ' is-minor' : ''}${m % 1000 ? '' : ' is-major'}`;
     el.style.top = `${(m / MAX_METERS) * 100}%`;
-    el.innerHTML = `<span>${fmt(m)} m</span>`;
+    if (m % 100 === 0) el.innerHTML = `<span>${m ? `${fmt(m)} m` : 'Surface'}</span>`;
     ticks.append(el);
   }
   $('#legend').innerHTML = TIERS.slice().reverse()
@@ -488,6 +489,10 @@ function showEnd() {
 
   $('#log').innerHTML = dive.rounds.map((r, i) => {
     const p = byId.get(r.q);
+    if (!p) {
+      return `<li><div class="log__retired"><span class="log__q">${i + 1}. A retired question</span>
+        <span class="log__d t${r.level}">${r.level ? `${TIERS[r.level - 1].name} +${r.points}` : 'No points'}</span></div></li>`;
+    }
     const ans = r.aid >= 0 ? esc(p.a[r.aid][0]) : 'No answer';
     const all = p.a.map((names, k) => `<li class="${k === r.aid ? 'is-yours' : ''}">${esc(names[0])}</li>`).join('');
     return `<li><details>
@@ -726,9 +731,12 @@ addEventListener('keydown', (e) => {
     toast('Couldn’t load the prompts. Check your connection and reload.');
     return;
   }
-  // Drop saved dives that reference prompts that no longer exist.
+  // When the question bank changes, an unfinished day may no longer match that day's
+  // prompts: start it fresh. Finished days stay, so streaks and records survive.
   for (const [k, d] of Object.entries(store.days)) {
-    if (d.rounds?.some((r) => !byId.has(r.q))) delete store.days[k];
+    if (d.done) continue;
+    const picks = pickPrompts(bank, `fathom:${k}`);
+    if (d.rounds?.some((r, i) => r.q !== picks[i]?.id)) delete store.days[k];
   }
   save();
   renderHome();

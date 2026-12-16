@@ -13,9 +13,11 @@ function serveStatic(request, url) {
     path = '/index.html'; // any page path opens the game
   }
   const file = files[path];
-  const etag = `"${file.b64.length.toString(36)}-${file.b64.slice(-12).replace(/[^a-z0-9]/gi, '')}"`;
+  const etag = file.bank ? `"${file.tag}"` : `"${file.b64.length.toString(36)}-${file.b64.slice(-12).replace(/[^a-z0-9]/gi, '')}"`;
   if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag } });
-  if (!decoded.has(path)) decoded.set(path, Uint8Array.from(atob(file.b64), (c) => c.charCodeAt(0)));
+  if (!decoded.has(path)) {
+    decoded.set(path, file.bank ? new TextEncoder().encode(JSON.stringify(bank)) : Uint8Array.from(atob(file.b64), (c) => c.charCodeAt(0)));
+  }
   const long = /^\/(fonts|img)\//.test(path);
   return new Response(request.method === 'HEAD' ? null : decoded.get(path), {
     headers: {
@@ -195,12 +197,14 @@ async function ranked(request, env, url) {
     const p = await playerFor(db, body.token, body.name);
     if (!p) return json({ error: 'Pick a diver name first' }, 400);
     // Prefer a real diver within one rank of you, then any real diver, then the house diver.
-    let opp = await db
-      .prepare('SELECT id, name, rank, bot, prompts FROM dives WHERE bot = 0 AND player_id != ? AND ABS(rank - ?) <= 1 ORDER BY RANDOM() LIMIT 1')
-      .bind(p.id, p.rank).first();
-    opp ??= await db
-      .prepare('SELECT id, name, rank, bot, prompts FROM dives WHERE bot = 0 AND player_id != ? ORDER BY RANDOM() LIMIT 1')
-      .bind(p.id).first();
+    // Skip stored dives whose prompts are no longer in the bank.
+    const usable = (rows) => rows.find((r) => JSON.parse(r.prompts).every((q) => byId.has(q)));
+    let opp = usable((await db
+      .prepare('SELECT id, name, rank, bot, prompts FROM dives WHERE bot = 0 AND player_id != ? AND ABS(rank - ?) <= 1 ORDER BY RANDOM() LIMIT 25')
+      .bind(p.id, p.rank).all()).results);
+    opp ??= usable((await db
+      .prepare('SELECT id, name, rank, bot, prompts FROM dives WHERE bot = 0 AND player_id != ? ORDER BY RANDOM() LIMIT 25')
+      .bind(p.id).all()).results);
     opp ??= await houseDive(db, p.rank);
     const id = crypto.randomUUID();
     await db.prepare('INSERT INTO matches (id, player_id, dive_id, created) VALUES (?, ?, ?, ?)').bind(id, p.id, opp.id, Date.now()).run();
@@ -220,6 +224,7 @@ async function ranked(request, env, url) {
     if (m.done) return json({ error: 'This match is already scored' }, 409);
     const opp = await db.prepare('SELECT * FROM dives WHERE id = ?').bind(m.dive_id).first();
     const ids = JSON.parse(opp.prompts);
+    if (!ids.every((q) => byId.has(q))) return json({ error: 'This match used retired questions. Find a new match.' }, 410);
     const answers = Array.isArray(body.answers) ? body.answers.slice(0, ROUNDS).map(Number) : [];
     if (answers.length !== ids.length || answers.some((a, i) => !Number.isInteger(a) || a < -1 || a >= sizes.get(ids[i]))) {
       return json({ error: 'Send one answer per prompt' }, 400);
