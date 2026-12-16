@@ -1,4 +1,4 @@
-# Fathom
+# Duke’s Fathom
 
 A daily trivia dive. Seven open-ended prompts, 25 seconds of air each. Every
 valid answer sinks you 50 to 850 fathoms, and the rarer the answer, the deeper

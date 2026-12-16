@@ -1,6 +1,29 @@
 // Fathom API: records which answer each diver gave so rarity reflects real players.
-// Static files in /public are served by Workers Assets before this code runs.
+// Static files in /public are packed into static.gen.js by `npm run build` and served from memory.
 import bank from '../public/data/questions.json';
+import files from './static.gen.js';
+
+const decoded = new Map();
+function serveStatic(request, url) {
+  let path = url.pathname;
+  if (!files[path]) {
+    if (/\.[a-z0-9]+$/i.test(path)) return new Response('Not found', { status: 404 });
+    path = '/index.html'; // any page path opens the game
+  }
+  const file = files[path];
+  const etag = `"${file.b64.length.toString(36)}-${file.b64.slice(-12).replace(/[^a-z0-9]/gi, '')}"`;
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag } });
+  if (!decoded.has(path)) decoded.set(path, Uint8Array.from(atob(file.b64), (c) => c.charCodeAt(0)));
+  const long = /^\/(fonts|img)\//.test(path);
+  return new Response(request.method === 'HEAD' ? null : decoded.get(path), {
+    headers: {
+      'content-type': file.type,
+      etag,
+      'cache-control': long ? 'public, max-age=604800' : 'public, max-age=0, must-revalidate',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
 
 const sizes = new Map(bank.map((p) => [p.id, p.a.length]));
 
@@ -70,5 +93,5 @@ async function handle(request, env) {
   }
 
   if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
-  return env.ASSETS.fetch(request);
+  return serveStatic(request, url);
 }
