@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchGuess, editDistance, buildLexicon } from '../public/js/match.js';
-import { tierFor, tierForShare, overallTier, pickPrompts, shares, TIERS, ROUNDS } from '../public/js/rarity.js';
+import { tierFor, tierForRank, pickPrompts, shares, TIERS, ROUNDS, MAX_METERS } from '../public/js/rarity.js';
 
 let passed = 0;
 const t = (name, fn) => { fn(); passed++; };
@@ -39,25 +39,35 @@ t('team digits', () => assert.equal(name(teams, '76ers'), 'Philadelphia 76ers'))
 t('accent stripping', () => assert.equal(name({ id: 'x', a: [['Pokémon'], ['Zelda'], ['Mario'], ['Kirby'], ['Metroid'], ['Halo'], ['Doom'], ['Tetris']] }, 'pokemon'), 'Pokémon'));
 t('edit distance', () => { assert.equal(editDistance('dgo', 'dog'), 1); assert.equal(editDistance('kitten', 'sitting'), 3); });
 
-t('seven tiers, rarer is higher', () => {
-  assert.equal(TIERS.length, 7);
-  assert.equal(TIERS[6].name, '1 in DukeDive');
-  assert.equal(tierForShare(0.5).level, 1);
-  assert.equal(tierForShare(0.001).level, 7);
+t('six tiers with the requested points', () => {
+  assert.deepEqual(TIERS.map((t) => [t.name, t.points]), [
+    ['Plankton', 10], ['Clever', 15], ['Scholar', 30], ['Rare', 60], ['Deep cut', 85], ['One in a Duke', 100],
+  ]);
+  assert.equal(MAX_METERS, 7000);
+});
+t('tiers follow the prompt list order', () => {
   for (let i = 1; i < animals.a.length; i++) {
     assert.ok(tierFor(animals, i, {}).level >= tierFor(animals, i - 1, {}).level);
   }
-  assert.equal(tierFor(animals, 0, {}).level, 1);
+  assert.equal(tierFor(animals, 0, {}).name, 'Plankton');
+  assert.equal(tierFor(animals, animals.a.length - 1, {}).name, 'One in a Duke');
+});
+t('every list size can reach every tier', () => {
+  for (const n of [8, 10, 13, 25, 51, 120, 230]) {
+    const seen = new Set(Array.from({ length: n }, (_, r) => tierForRank(r, n).level));
+    assert.equal(seen.size, 6, `n=${n}`);
+  }
+});
+t('One in a Duke is only the rarest one or two answers', () => {
+  for (const n of [8, 13, 19, 20, 51, 230]) {
+    const dukes = Array.from({ length: n }, (_, r) => tierForRank(r, n).level).filter((l) => l === 6).length;
+    assert.equal(dukes, n >= 20 ? 2 : 1, `n=${n}`);
+  }
 });
 t('live counts move rarity', () => {
   const big = { id: 'b', a: Array.from({ length: 200 }, (_, i) => [`x${i}`]) };
-  assert.equal(tierFor(big, 199, {}).level, 7);
-  assert.ok(tierFor(big, 199, { 199: 500 }).level < 7);
-});
-t('overall tier', () => {
-  assert.equal(overallTier(49).name, '1 in DukeDive');
-  assert.equal(overallTier(0).name, 'Splash');
-  assert.equal(overallTier(28).level, 4);
+  assert.equal(tierFor(big, 199, {}).name, 'One in a Duke');
+  assert.equal(tierFor(big, 199, { 199: 5000 }).name, 'Plankton');
 });
 t('shares sum to 1', () => assert.ok(Math.abs(shares(animals, { 2: 7, '-1': 4 }).reduce((a, b) => a + b, 0) - 1) < 1e-9));
 

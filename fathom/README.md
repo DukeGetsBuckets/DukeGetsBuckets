@@ -1,10 +1,23 @@
 # DukeDive
 
 A daily trivia dive. Seven open-ended prompts, 25 seconds of air each. Every
-valid answer lands in one of seven rarity tiers, worth 1 to 7 points:
-Splash, Shallows, Reef, Open water, Twilight, Deep cut and, rarest of all,
-1 in DukeDive. A perfect dive scores 49. The ocean artwork follows you down as
-you play, through three painted levels to the trench floor.
+valid answer lands in one of six tiers, decided by where it sits in that
+prompt's answer list:
+
+| Tier | Points | Depth |
+| --- | --- | --- |
+| Plankton | 10 | 100 m |
+| Clever | 15 | 150 m |
+| Scholar | 30 | 300 m |
+| Rare | 60 | 600 m |
+| Deep cut | 85 | 850 m |
+| One in a Duke | 100 | 1,000 m |
+
+One in a Duke is only the rarest one answer on a prompt (two on lists of 20 or
+more). Each answer pops up in the middle of the screen: a Deep cut turns the
+screen purple, a One in a Duke turns the whole screen gold. Every point takes
+you 10 m deeper, so a perfect dive reaches 7,000 m, and the animated ocean
+follows you down.
 
 - **Lenient spelling.** Typos, swapped letters, plurals, accents, a missing
   "the" and spacing are all forgiven ("dgo" counts as dog). For prompts about
@@ -13,6 +26,11 @@ you play, through three painted levels to the trench floor.
   an estimate based on how commonly each answer is given, and sharpen as real
   divers play.
 - **Daily dive, free dive, past 14 days**, streaks and a shareable result.
+- **Ranked.** Find a match and dive the same seven prompts as another player's
+  stored dive (or the house bot, clearly labelled, when nobody near your rank
+  has played yet). The deeper dive wins. A win fills your rank bar by 25%, a
+  loss takes 5%, across seven ranks from Minnow to Leviathan. Scoring happens
+  on the server.
 
 ## Layout
 
@@ -22,7 +40,7 @@ you play, through three painted levels to the trench floor.
 | `scripts/build-questions.mjs` | Validates the bank and writes `public/data/questions.json` |
 | `scripts/test.mjs` | Matching, scoring and bank checks |
 | `public/` | The game: plain HTML, CSS and ES modules |
-| `src/worker.js` | Cloudflare Worker: `/api/answer` and `/api/counts`, plus the static files packed by `scripts/build-static.mjs` |
+| `src/worker.js` | Cloudflare Worker: `/api/answer`, `/api/counts`, `/api/ranked/*`, plus the static files packed by `scripts/build-static.mjs` |
 
 ## Develop
 
@@ -34,7 +52,7 @@ npm run dev
 ## Deploy
 
 The D1 database `fathom` already exists and is set in `wrangler.jsonc`; the
-table is created on first request.
+tables are created on first request.
 
 With a logged-in Wrangler:
 

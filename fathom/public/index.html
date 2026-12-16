@@ -32,25 +32,27 @@
       <h1 class="wordmark" id="title" aria-label="DukeDive">
         <span>D</span><span>u</span><span>k</span><span>e</span><span>D</span><span>i</span><span>v</span><span>e</span>
       </h1>
-      <p class="lede">Seven prompts, twenty-five seconds of air each. Name something nobody else would think of, and dive for a 1 in DukeDive.</p>
+      <p class="lede">Seven prompts, twenty-five seconds of air each. The rarer your answer, the deeper you dive. Find a One in a Duke and sink 1,000 meters.</p>
 
       <div class="home__actions">
         <button class="btn btn--lure" id="play-daily">Start today’s dive</button>
         <button class="btn btn--ghost" id="play-free">Free dive</button>
+        <button class="btn btn--ghost" data-go="ranked">Ranked</button>
       </div>
 
       <div class="home__done" id="home-done" hidden>
-        <p class="home__done-line">Today you scored <strong id="home-score">0</strong> of 49. Your dive rates <span id="home-tier"></span>.</p>
+        <p class="home__done-line">Today you dove <strong id="home-depth">0 m</strong> with <span id="home-points">0</span> points.</p>
         <div class="home__actions">
           <button class="btn btn--lure" id="view-today">See today’s dive</button>
           <button class="btn btn--ghost" id="play-free-2">Free dive</button>
+          <button class="btn btn--ghost" data-go="ranked">Ranked</button>
         </div>
         <p class="home__next">Next daily dive in <span id="countdown">--:--:--</span></p>
       </div>
 
       <dl class="record" id="record" hidden>
         <div><dt>Streak</dt><dd id="rec-streak">0</dd></div>
-        <div><dt>Best score</dt><dd id="rec-best">0</dd></div>
+        <div><dt>Deepest dive</dt><dd id="rec-best">0 m</dd></div>
         <div><dt>Days dived</dt><dd id="rec-days">0</dd></div>
       </dl>
 
@@ -58,6 +60,35 @@
         <button class="link" data-open="how">How scoring works</button>
         <button class="link" data-open="archive">Past dives</button>
       </nav>
+    </section>
+
+    <!-- Ranked lobby -->
+    <section class="screen screen--ranked" data-view="ranked" aria-labelledby="ranked-title">
+      <header class="round__head">
+        <p class="round__count">Ranked</p>
+        <button class="link round__quit" data-go="home">Back</button>
+      </header>
+      <h2 class="rank__name" id="ranked-title">Minnow</h2>
+      <p class="rank__who"><span id="rank-player"></span> <button class="link" id="rename">Change name</button></p>
+      <div class="rankbar" role="progressbar" aria-label="Progress to next rank" aria-valuemin="0" aria-valuemax="100" id="rankbar">
+        <div class="rankbar__fill" id="rankbar-fill"></div>
+        <div class="rankbar__ghost" id="rankbar-ghost"></div>
+      </div>
+      <p class="rank__meta"><span id="rank-progress">0%</span> to <span id="rank-next">Sardine</span><span class="rank__record" id="rank-record"></span></p>
+      <p class="rank__rules">You dive the same seven prompts another player already dove, and the higher score wins. A win fills your bar by 25%, a loss drains it by 5%. Fill the bar to rank up.</p>
+      <div class="home__actions">
+        <button class="btn btn--lure" id="find-match">Find a match</button>
+      </div>
+      <h3 class="board__title">Top divers</h3>
+      <ol class="board" id="board"><li class="board__empty">Loading</li></ol>
+    </section>
+
+    <!-- Versus intro -->
+    <section class="screen screen--versus" data-view="versus" aria-live="polite">
+      <p class="versus__you" id="vs-you"></p>
+      <p class="versus__vs">vs</p>
+      <p class="versus__them" id="vs-them"></p>
+      <p class="versus__rank" id="vs-rank"></p>
     </section>
 
     <!-- Round -->
@@ -101,7 +132,8 @@
         <p class="catch__note" id="rev-note"></p>
         <div class="tier" id="rev-tier">
           <p class="tier__name" id="rev-tier-name"></p>
-          <ol class="tier__pips" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+          <ol class="tier__pips" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+          <p class="tier__gain" id="rev-tier-gain"></p>
         </div>
       </div>
 
@@ -123,8 +155,8 @@
     <!-- Results -->
     <section class="screen screen--end" data-view="end" aria-labelledby="end-title">
       <p class="end__kicker" id="end-kind">Today’s dive</p>
-      <h2 class="end__tier" id="end-title"></h2>
-      <p class="end__score"><span id="end-score">0</span> of 49</p>
+      <h2 class="end__depth" id="end-title"><span id="end-depth">0</span><span class="end__unit"> m</span></h2>
+      <p class="end__score"><span id="end-points">0</span> points. <span id="end-best"></span></p>
 
       <ol class="log" id="log"></ol>
 
@@ -136,12 +168,42 @@
     </section>
   </main>
 
+  <!-- Ranked result -->
+  <dialog class="sheet sheet--wide" id="ranked-result">
+    <p class="result__kicker" id="rr-kicker">Ranked match</p>
+    <h2 class="result__title" id="rr-title">You won</h2>
+    <p class="result__score"><span id="rr-you">0</span> to <span id="rr-them">0</span> against <span id="rr-name"></span></p>
+    <table class="vs-table">
+      <thead><tr><th scope="col">Prompt</th><th scope="col">You</th><th scope="col" id="rr-them-head">Them</th></tr></thead>
+      <tbody id="rr-rows"></tbody>
+    </table>
+    <div class="rankbar rankbar--result"><div class="rankbar__fill" id="rr-fill"></div></div>
+    <p class="result__rank" id="rr-rank"></p>
+    <form method="dialog" class="end__actions">
+      <button class="btn btn--lure" value="again">Find another match</button>
+      <button class="btn btn--ghost" value="lobby">Back to ranked</button>
+    </form>
+  </dialog>
+
+  <dialog class="sheet" id="name-sheet">
+    <h2>Pick a diver name</h2>
+    <p>Other players see this on the leaderboard and when they face you.</p>
+    <form method="dialog" id="name-form">
+      <label class="sr-only" for="name-input">Diver name</label>
+      <input class="answer__input name__input" id="name-input" maxlength="18" autocomplete="nickname" required placeholder="Your diver name">
+      <div class="end__actions" style="margin-top:1.2rem">
+        <button class="btn btn--lure" value="save">Save name</button>
+        <button class="btn btn--ghost" value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="sheet" id="how">
     <h2>How scoring works</h2>
     <p>Each prompt has a full list of accepted answers. Type one before your air runs out. If it’s not on the list, keep trying.</p>
-    <p>Every valid answer lands in one of seven tiers, based on how many divers give it. Rarer answers rank higher and score more, from 1 point for Splash to 7 for 1 in DukeDive. A perfect dive scores 49.</p>
+    <p>Every prompt has its own list of accepted answers, ranked from the most said to the least. Where your answer sits on that list decides its tier. Every point sinks you 10 meters.</p>
     <ol class="legend" id="legend"></ol>
-    <p>Rarity starts from an estimate of how often people think of each answer, and it’s updated with every real dive.</p>
+    <p>The ranking starts from an estimate of how often people think of each answer, and it’s updated with every real dive. A perfect dive is 700 points, 7,000 meters down to the trench floor.</p>
     <p>Spelling is forgiving: “dgo” counts as dog, “missisipi” counts as Mississippi, and plurals or a missing “the” don’t matter. For prompts about people, a surname is enough when only one answer has it.</p>
     <form method="dialog"><button class="btn btn--ghost">Close</button></form>
   </dialog>
@@ -152,6 +214,17 @@
     <ul class="archive" id="archive-list"></ul>
     <form method="dialog"><button class="btn btn--ghost">Close</button></form>
   </dialog>
+
+  <div class="pop" id="pop" role="status" aria-live="assertive" hidden>
+    <div class="pop__rays" aria-hidden="true"></div>
+    <div class="pop__burst" id="pop-burst" aria-hidden="true"></div>
+    <div class="pop__card">
+      <p class="pop__answer" id="pop-answer"></p>
+      <p class="pop__name" id="pop-name"></p>
+      <p class="pop__points" id="pop-points"></p>
+      <p class="pop__meters" id="pop-meters"></p>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

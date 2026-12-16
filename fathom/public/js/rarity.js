@@ -7,7 +7,7 @@
 
 export const ROUNDS = 7;
 export const SECONDS = 25;
-const PRIOR_WEIGHT = 40; // how many imaginary divers the prior is worth
+const PRIOR_WEIGHT = 1500; // how many imaginary divers the prior is worth: tiers shift gradually as real dives come in
 
 export function priorShares(n) {
   const w = Array.from({ length: n }, (_, r) => 1 / Math.pow(r + 1.6, 1.25));
@@ -23,34 +23,40 @@ export function shares(prompt, counts = {}) {
   return prior.map((p, i) => ((counts[i] || 0) + PRIOR_WEIGHT * p) / (total + PRIOR_WEIGHT));
 }
 
-// Seven rarity tiers, from what nearly everyone says to what almost nobody does.
-// An answer lands in the rarest tier whose `under` is above its share of divers.
+// Six tiers, decided by where an answer sits in its own prompt's list, ranked
+// from most to least said. `cut` is the share of the list (from the top) that
+// the tier and every tier above it cover. One in a Duke is not a share: it is only
+// ever the single rarest answer, or the rarest two on lists of 20 or more.
 export const TIERS = [
-  { level: 1, name: 'Splash', under: Infinity, blurb: 'Plenty of divers say this' },
-  { level: 2, name: 'Shallows', under: 0.18, blurb: 'A popular pick' },
-  { level: 3, name: 'Reef', under: 0.1, blurb: 'Off the obvious path' },
-  { level: 4, name: 'Open water', under: 0.05, blurb: 'Most divers miss this' },
-  { level: 5, name: 'Twilight', under: 0.025, blurb: 'Getting rare' },
-  { level: 6, name: 'Deep cut', under: 0.01, blurb: 'Very few divers find this' },
-  { level: 7, name: '1 in DukeDive', under: 0.004, blurb: 'Almost nobody says this' },
+  { level: 1, name: 'Plankton', points: 10, cut: 0.08, blurb: 'One of the first answers anyone thinks of' },
+  { level: 2, name: 'Clever', points: 15, cut: 0.2, blurb: 'Popular, but not the obvious pick' },
+  { level: 3, name: 'Scholar', points: 30, cut: 0.4, blurb: 'Shows you know the subject' },
+  { level: 4, name: 'Rare', points: 60, cut: 0.65, blurb: 'Most divers never think of it' },
+  { level: 5, name: 'Deep cut', points: 85, cut: 1, blurb: 'Very few divers find it' },
+  { level: 6, name: 'One in a Duke', points: 100, cut: 1, blurb: 'The rarest one or two answers on the list' },
 ];
-export const MAX_SCORE = ROUNDS * TIERS.length; // 49
+export const dukeCount = (n) => (n >= 20 ? 2 : 1);
+export const METERS_PER_POINT = 10; // 10 points = 100 m
+export const MAX_POINTS = ROUNDS * 100; // 700 points
+export const MAX_METERS = MAX_POINTS * METERS_PER_POINT; // 7,000 m
 
-export function tierForShare(share) {
-  let tier = TIERS[0];
-  for (const t of TIERS) if (share < t.under) tier = t;
-  return tier;
+// rank: 0 for the most said answer; n: answers in the list.
+export function tierForRank(rank, n) {
+  if (rank >= n - dukeCount(n)) return TIERS[5];
+  if (rank < Math.max(1, Math.round(TIERS[0].cut * n))) return TIERS[0];
+  for (const t of TIERS.slice(1, 5)) if (rank < t.cut * n) return t;
+  return TIERS[4];
+}
+
+// Answer indexes ordered from most to least said (ties keep list order).
+export function ranking(prompt, counts) {
+  const s = shares(prompt, counts);
+  return { s, order: s.map((_, i) => i).sort((a, b) => s[b] - s[a] || a - b) };
 }
 
 export function tierFor(prompt, answerIndex, counts) {
-  const share = shares(prompt, counts)[answerIndex];
-  return { ...tierForShare(share), share };
-}
-
-// Overall rating for a finished dive: the tier of the average answer.
-export function overallTier(score, rounds = ROUNDS) {
-  const avg = Math.min(TIERS.length, Math.max(1, Math.round(score / rounds)));
-  return TIERS[avg - 1];
+  const { s, order } = ranking(prompt, counts);
+  return { ...tierForRank(order.indexOf(answerIndex), prompt.a.length), share: s[answerIndex] };
 }
 
 // Seeded PRNG so every diver gets the same daily prompts.
